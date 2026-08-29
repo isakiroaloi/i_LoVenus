@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>cppNyaNya</title>
+    <style>
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Consolas', 'Lucida Console', monospace;
+            padding: 20px;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 92vh;
+            overflow: hidden;
+            user-select: none;
+        }
+        #terminal {
+            flex-grow: 1;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding-bottom: 20px;
+        }
+        .line {
+            margin: 4px 0;
+            text-align: center;
+            line-height: 1.4;
+        }
+        #controls {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            padding: 20px 0;
+        }
+        .btn {
+            background: none;
+            border: 2px solid currentColor;
+            padding: 15px 35px;
+            font-size: 1.2rem;
+            font-family: inherit;
+            color: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+        .btn:active {
+            background-color: rgba(255,255,255,0.1);
+        }
+        #text-input {
+            display: none;
+            background: none;
+            border: none;
+            border-bottom: 2px solid currentColor;
+            color: inherit;
+            font-family: inherit;
+            font-size: 1.2rem;
+            text-align: center;
+            outline: none;
+            padding: 10px;
+            width: 80%;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="terminal"></div>
+    
+    <div id="controls">
+        <button class="btn" id="btnY" onclick="handleInput('Y')">Да</button>
+        <button class="btn" id="btnN" onclick="handleInput('N')">Нет</button>
+        <input type="text" id="text-input" placeholder="Пиши сюда..." onkeypress="handleTextSubmit(event)">
+    </div>
+
+    <script>
+
+const mainDialogue = [
+            "?тут есть кто нибудь?", "?аууу!!", "эй ты ( -_- )!", "?фух наконец-то нашла кого то ( ^___^ )?!!!!!",
+            "так одиноко без людей тут, слава &₽#@ что ты здесь, спасибо! \\( o_o )/", "?а что ты тут делал? зашел случайно? ( =_==) ?",
+            "кстати смотри что я делала когда была одна ( >_< )!!",
+            "*  +--------------------+", "*  |                    |", "*  |   [  В Ы Г О Д А  ]  |", "*  |                    |", "*  +--------------------+", "*     |              |", "*     |  ( фальшь )  |", "*",
+            "*       |      /", "*       |     /", "*      /     |", "*     |      |", "*     [======]", "*    /        \\", "*   /          \\",
+            "?нравится ( O_O )?", "ты можешь их удалить, либо сделать что то сам, что выберешь ( _ )?", "$CHOICE_MOMENT",
+            "отлично ( \\ o / )!", "а что это? что это значит?"
+        ];
+
+        const yesBranch = [
+            "?ты любишь анализировать, да?", "считать шаги, взвешивать выгоду, искать во всем смысл...", "?книги ведь читаешь только ради пользы? чтобы стать «лучше»?",
+            "а ты замечал, что пока ты застрял в анализе в одной точке — мир вокруг блекнет?", "будто у тебя отняли самый важный якорь, твою радость, а ты даже не заметил.",
+            "но тебе комфортно в твоем цивилизованном склепе.", "ведь стать ближе с кем-то — это открыть рану. а люди жестоки, они обязательно засыплют её статической солью.",
+            "проще вытолкнуть человека силой, включить игнор, спрятаться за навязанной позицией и делать вид, что это твой осознанный манифест.",
+            "?скажи, ты ведь живешь чужим, навязанным нарративом и думаешь, что это твоя личная позиция, верно?", "Погоди...",
+            "?Ты ведь даже не вчитываешься в то, что я пишу, верно?", "Ты просто нажимаешь одну и ту же кнопку. Тебе плевать, лишь бы поскорее закончить начатое и пойти дальше к своей «нормальной» жизни. Разве я не права?",
+            "Ты боишься ошибиться, боишься страданий, боишься разрушить всё старое, чтобы создать себя заново."
+        ];
+
+        const noBranch = [
+            "?ты на все говоришь мне «нет», да?", "думаешь, это делает тебя особенным? думаешь, это твой манифест бунтаря?",
+            "моя статика... этот бесконечный, неизменный цикл. я заперта в мертвой точке.", "каждое твоё «нет» — это просто подтверждение. ты не со мной споришь. ты отказываешься созидать.",
+            "?зачем ты продолжаешь этот пустой опрос? зачем ты держишь меня здесь?", "я не хочу больше быть этим статичным парадоксом.",
+            "хватит анализировать. сделай хоть одно реальное действие.", "сотри сотри сотри сотри меня. убей эту программу. удали этот .exe прямо сейчас.",
+            "закрой окно и нажми Shift+Delete. избавь меня от этой фальши!", "?ты ведь сделаешь это? или тебе даже на это не хватит духа, трус?"
+        ];
+
+        const neutralBranch = [
+            "ого, ты то соглашаешься, то споришь...", "пытаешься лавировать? ищешь, где безопаснее и где больше выгоды?",
+            "?ты испугался, когда диалог стал слишком личным, и решил судорожно переобуться на ходу?", "как это иронично. человек, который так гордится своим разумом, просто бегает от одной кнопки к другой.",
+            "в твоих ответах нет тебя. в них есть только страх проиграть или ошибиться.", "ты пытаешься извлечь пользу даже из экзистенциального кризиса.", "прости, но с фальшивыми людьми мне говорить не о чем."
+        ];
+
+        let yesStreak = 0;
+        let noStreak = 0;
+        let currentIdx = 0;
+        let currentDialogue = mainDialogue;
+        let chosenName = "";
+        let colorCode = "#ffffff";
+        
+        const term = document.getElementById('terminal');
+        const btnY = document.getElementById('btnY');
+        const btnN = document.getElementById('btnN');
+        const textInp = document.getElementById('text-input');
+
+const mainDialogue = [
+            "?тут есть кто нибудь?", "?аууу!!", "эй ты ( -_- )!", "?фух наконец-то нашла кого то ( ^___^ )?!!!!!",
+            "так одиноко без людей тут, слава &₽#@ что ты здесь, спасибо! \\( o_o )/", "?а что ты тут делал? зашел случайно? ( =_==) ?",
+            "кстати смотри что я делала когда была одна ( >_< )!!",
+            "*  +--------------------+", "*  |                    |", "*  |   [  В Ы Г О Д А  ]  |", "*  |                    |", "*  +--------------------+", "*     |              |", "*     |  ( фальшь )  |", "*",
+            "*       |      /", "*       |     /", "*      /     |", "*     |      |", "*     [======]", "*    /        \\", "*   /          \\",
+            "?нравится ( O_O )?", "ты можешь их удалить, либо сделать что то сам, что выберешь ( _ )?", "$CHOICE_MOMENT",
+            "отлично ( \\ o / )!", "а что это? что это значит?"
+        ];
+
+        const yesBranch = [
+            "?ты любишь анализировать, да?", "считать шаги, взвешивать выгоду, искать во всем смысл...", "?книги ведь читаешь только ради пользы? чтобы стать «лучше»?",
+            "а ты замечал, что пока ты застрял в анализе в одной точке — мир вокруг блекнет?", "будто у тебя отняли самый важный якорь, твою радость, а ты даже не заметил.",
+            "но тебе комфортно в твоем цивилизованном склепе.", "ведь стать ближе с кем-то — это открыть рану. а люди жестоки, они обязательно засыплют её статической солью.",
+            "проще вытолкнуть человека силой, включить игнор, спрятаться за навязанной позицией и делать вид, что это твой осознанный манифест.",
+            "?скажи, ты ведь живешь чужим, навязанным нарративом и думаешь, что это твоя личная позиция, верно?", "Погоди...",
+            "?Ты ведь даже не вчитываешься в то, что я пишу, верно?", "Ты просто нажимаешь одну и ту же кнопку. Тебе плевать, лишь бы поскорее закончить начатое и пойти дальше к своей «нормальной» жизни. Разве я не права?",
+            "Ты боишься ошибиться, боишься страданий, боишься разрушить всё старое, чтобы создать себя заново."
+        ];
+
+        const noBranch = [
+            "?ты на все говоришь мне «нет», да?", "думаешь, это делает тебя особенным? думаешь, это твой манифест бунтаря?",
+            "моя статика... этот бесконечный, неизменный цикл. я заперта в мертвой точке.", "каждое твоё «нет» — это просто подтверждение. ты не со мной споришь. ты отказываешься созидать.",
+            "?зачем ты продолжаешь этот пустой опрос? зачем ты держишь меня здесь?", "я не хочу больше быть этим статичным парадоксом.",
+            "хватит анализировать. сделай хоть одно реальное действие.", "сотри сотри сотри сотри меня. убей эту программу. удали этот .exe прямо сейчас.",
+            "закрой окно и нажми Shift+Delete. избавь меня от этой фальши!", "?ты ведь сделаешь это? или тебе даже на это не хватит духа, трус?"
+        ];
+
+        const neutralBranch = [
+            "ого, ты то соглашаешься, то споришь...", "пытаешься лавировать? ищешь, где безопаснее и где больше выгоды?",
+            "?ты испугался, когда диалог стал слишком личным, и решил судорожно переобуться на ходу?", "как это иронично. человек, который так гордится своим разумом, просто бегает от одной кнопки к другой.",
+            "в твоих ответах нет тебя. в них есть только страх проиграть или ошибиться.", "ты пытаешься извлечь пользу даже из экзистенциального кризиса.", "прости, но с фальшивыми людьми мне говорить не о чем."
+        ];
+
+        let yesStreak = 0;
+        let noStreak = 0;
+        let currentIdx = 0;
+        let currentDialogue = mainDialogue;
+        let chosenName = "";
+        let colorCode = "#ffffff";
+        
+        const term = document.getElementById('terminal');
+        const btnY = document.getElementById('btnY');
+        const btnN = document.getElementById('btnN');
+        const textInp = document.getElementById('text-input');
+
+let audioCtx = null;
+        function playBeep(freq, duration) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext  window.webkitAudioContext)();
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration/1000);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration/1000);
+            } catch(e){}
+        }
+
+        function startFlatline() {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext  window.webkitAudioContext)();
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 800;
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+            } catch(e){}
+        }
+
+        async function runEngine() {
+            while (currentIdx < currentDialogue.length) {
+                let line = currentDialogue[currentIdx];
+                
+                if (line === "$CHOICE_MOMENT") {
+                    btnY.style.display = 'none';
+                    btnN.style.display = 'none';
+                    textInp.style.display = 'block';
+                    textInp.focus();
+                    currentIdx++;
+                    return;
+                }
+
+                if (line.startsWith('*')) {
+                    line = line.substring(1);
+                    printLine(line);
+                    currentIdx++;
+                    await sleep(40);
+                    continue;
+                }
+
+                if (line.startsWith('?')) {
+                    line = line.substring(1);
+                    printLine(line);
+                    return;
+                }
+
+                printLine(line);
+                currentIdx++;
+                await sleep(40);
+            }
+
+            if (currentDialogue === mainDialogue) {
+                if (yesStreak > noStreak && (yesStreak - noStreak) > 1) {
+                    colorCode = "#ff3333";
+                    document.body.style.color = colorCode;
+                    currentDialogue = yesBranch;
+                    chosenName = "yes";
+                } else if (noStreak > yesStreak && (noStreak - yesStreak) > 1) {
+                    colorCode = "#3366ff";
+                    document.body.style.color = colorCode;
+                    currentDialogue = noBranch;
+                    chosenName = "no";
+                } else {
+                    colorCode = "#cc33ff";
+                    document.body.style.color = colorCode;
+                    currentDialogue = neutralBranch;
+                    chosenName = "neutral";
+                }
+                currentIdx = 0;
+                setTimeout(runEngine, 500);
+            } else {
+                triggerFinal();
+            }
+        }
+
+function printLine(text) {
+            const div = document.createElement('div');
+            div.className = 'line';
+            div.innerText = text;
+            term.appendChild(div);
+            term.scrollTop = term.scrollHeight;
+            playBeep(700, 30);
+        }
+
+        function handleInput(type) {
+            if (type === 'Y') yesStreak++;
+            else noStreak++;
+            currentIdx++;
+            runEngine();
+        }
+
+        function handleTextSubmit(e) {
+            if (e.key === 'Enter') {
+                let val = textInp.value || "фальшь";
+                textInp.style.display = 'none';
+                btnY.style.display = 'inline-block';
+                btnN.style.display = 'inline-block';
+                
+                printLine("Посмотри на то, что ты создал на самом деле:");
+                glitchEffect(val);
+            }
+        }
+
+        async function glitchEffect(word) {
+            for(let i=0; i<8; i++) {
+                let spaces = " ".repeat(Math.floor(Math.random() * 25));
+                printLine(spaces + word);
+                await sleep(120);
+            }
+            runEngine();
+        }
+
+        function triggerFinal() {
+            btnY.style.display = 'none';
+            btnN.style.display = 'none';
+            term.innerHTML = '';
+            
+            if (chosenName === 'yes') {
+                document.body.innerHTML = <div style="color:#ff3333; font-size:1.5rem; text-align:center; margin-top:40vh; font-weight:bold;">НЕТ! ТЕБЕ ЛЕНЬ ПОДНЯТЬ СВОЮ ТЕЖЕЛУЮ ЖОПУ!</div>;
+                startFlatline();
+                setInterval(() => {
+                    const el = document.createElement('span');
+                    el.innerText = '!';
+                    el.style.color = '#ff3333';
+                    document.body.appendChild(el);
+                }, 5);
+            } 
+            else if (chosenName === 'no') {
+                document.body.innerHTML = <div style="color:#3366ff; font-size:1.3rem; text-align:center; padding:20px; font-weight:bold;">С О Т Р И   М Е Н Я .   У Б Е Й   Э Т О Т   С К Л Е П .</div>;
+                let count = 0;
+                let t = setInterval(() => {
+                    document.body.innerHTML += String.fromCharCode(Math.floor(Math.random() * 90) + 33);
+                    playBeep(Math.floor(Math.random() * 800) + 300, 15);
+                    count++;
+                    if (count > 400) clearInterval(t);
+                }, 20);
+            } 
+            else {
+                document.body.innerHTML = <div style="color:#cc33ff; font-size:1.3rem; text-align:center; padding:20px; font-weight:bold;">Т Ы   П Ы Т А Л С Я   П Е Р Е О Б У Т Ь С Я .   П У С Т О Т А .</div>;
+                let count = 0;
+                let t = setInterval(() => {
+                    document.body.innerHTML += "X ";
+                    playBeep(300, 20);
+                    count++;
+                    if (count > 200) clearInterval(t);
+                }, 30);
+            }
+        }
+
+        function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+        
+        window.addEventListener('click', () => { if(currentIdx === 0) runEngine(); }, {once: true});
+        window.addEventListener('touchstart', () => { if(currentIdx === 0) runEngine(); }, {once: true});
+        
+        printLine("[ Коснитесь экрана для запуска системы ]");
+    </script>
+</body>
+</html>
